@@ -1,0 +1,8 @@
+{
+  "customer_id": "cust-12345",
+  "items": [
+    { "sku": "WIDGET-BLUE-M", "quantity": 2, "unit_price": 19.99 },
+    { "sku": "WIDGET-RED-L", "quantity": 1, "unit_price": 24.99 }
+  ],
+  "total": 64.97
+}
