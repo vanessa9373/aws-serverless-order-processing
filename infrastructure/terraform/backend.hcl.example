@@ -1,0 +1,20 @@
+# Example local backend configuration for the application Terraform.
+#
+# Copy to an untracked local file (for example backend.hcl), replace the
+# placeholders, and initialize with:
+#   terraform init -backend-config=backend.hcl
+#
+# Never commit the real file, a real AWS account ID, credentials, or real
+# state. Use a distinct key for each environment; several environments may
+# share the protected state bucket created by infrastructure/bootstrap.
+# Per-environment safe templates are also available:
+#   backend.dev.hcl.example        -> flashrush/dev/terraform.tfstate
+#   backend.staging.hcl.example    -> flashrush/staging/terraform.tfstate
+#   backend.production.hcl.example -> flashrush/production/terraform.tfstate
+# The backend key is read during init, before Terraform evaluates variables,
+# so verify the key matches var.environment manually before running init.
+# The bucket must be created first with the separate bootstrap configuration.
+
+bucket = "REPLACE_WITH_STATE_BUCKET_NAME"
+key    = "flashrush/REPLACE_WITH_ENVIRONMENT/terraform.tfstate"
+region = "us-east-1"

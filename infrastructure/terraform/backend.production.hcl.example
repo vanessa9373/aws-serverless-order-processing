@@ -1,0 +1,14 @@
+# Safe per-environment example backend configuration: production.
+#
+# Copy to an untracked local file (for example backend.hcl, or another ignored
+# backend.production.hcl), replace the bucket placeholder, and verify:
+# - the key below matches TF_VAR_environment=production before terraform init;
+# - the region matches the state bucket and the intended deployment region;
+# - the bucket name, account, and credentials are never committed.
+#
+# Never commit the real file, a real AWS account ID, credentials, or real
+# state. The bucket must be created first with infrastructure/bootstrap/.
+
+bucket = "REPLACE_WITH_STATE_BUCKET_NAME"
+key    = "flashrush/production/terraform.tfstate"
+region = "us-east-1"
