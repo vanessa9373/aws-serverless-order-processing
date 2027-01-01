@@ -122,11 +122,17 @@ def main() -> None:
             ]
         }
         notify_result = notify.lambda_handler(stream_event, None)
-        print(f"notify -> notificationsPublished={notify_result['notificationsPublished']}")
+        print(f"notify -> batchItemFailures={notify_result['batchItemFailures']}")
         notifications = _receive_all(sqs, verify_queue["QueueUrl"])
         if notifications:
             body = json.loads(json.loads(notifications[0]["Body"])["Message"])
-            print(f"SNS notification received -> {body}")
+            # Do not print customer identity from the notification payload.
+            print(
+                "SNS notification received -> "
+                f"order_id={body.get('order_id')!r}, "
+                f"status={body.get('status')!r}, "
+                f"total={body.get('total')!r}"
+            )
 
         # ---- 2. Invalid order ----
         _banner("2. INVALID ORDER")
