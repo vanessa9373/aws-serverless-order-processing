@@ -1,0 +1,5 @@
+# Development / load-test dependencies only. Locust is not packaged into the
+# production Lambda zip. CI installs this file so Locust-dependent unit tests
+# and Locust profile validation are exercised rather than skipped.
+-r requirements.txt
+locust==2.48.0
