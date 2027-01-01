@@ -6,12 +6,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from common.auth import AuthenticationError, normalize_verified_subject
+
 # Sentinel SKU that deterministically fails processing — used only by tests
 # and the demo script to exercise the retry/DLQ path without needing a
 # randomly-flaky failure condition. Documented here, not hidden.
 FORCED_FAILURE_SKU = "FAIL-SKU-FORCE-ERROR"
 
 PRICE_TOLERANCE = 0.01
+MAX_ITEMS_PER_ORDER = 20
 
 
 class ValidationError(Exception):
@@ -86,3 +89,113 @@ def validate_order(payload: dict) -> Order:
         items=items,
         total=float(total),
     )
+
+
+@dataclass
+class FlashOrderItem:
+    sku: str
+    quantity: int
+
+
+@dataclass
+class FlashOrder:
+    customer_id: str
+    items: list[FlashOrderItem]
+
+
+def validate_flash_order(payload: dict, verified_subject: str) -> FlashOrder:
+    """Validate a flash-sale order request.
+
+    Flash orders only accept ``items`` (``sku`` + ``quantity``). The owner is
+    always the verified JWT subject supplied separately by the caller -- a
+    request-body ``customer_id`` is rejected so clients cannot assert another
+    customer's identity. Prices are always resolved server-side from
+    inventory, so any client-supplied ``unit_price`` or ``total`` is rejected
+    rather than silently ignored. Duplicate SKUs are rejected to keep the
+    request unambiguous and avoid repeated transaction targets for the same
+    inventory item.
+    """
+    if not isinstance(payload, dict):
+        raise ValidationError(["request body must be a JSON object"])
+
+    errors: list[str] = []
+
+    subject: str | None = None
+    try:
+        subject = normalize_verified_subject(verified_subject)
+    except AuthenticationError:
+        errors.append("verified subject is required and must be a valid string")
+
+    if "customer_id" in payload:
+        errors.append(
+            "customer_id must not be supplied by the client; it is derived from the verified token subject"
+        )
+
+    if "unit_price" in payload:
+        errors.append("unit_price must not be supplied by the client; pricing is server-side")
+    if "total" in payload:
+        errors.append("total must not be supplied by the client; pricing is server-side")
+    if "order_id" in payload:
+        errors.append("order_id must not be supplied by the client; it is generated server-side")
+    for field in payload:
+        if field not in {"customer_id", "items", "unit_price", "total", "order_id"}:
+            errors.append(f"{field} is not a supported field")
+
+    raw_items = payload.get("items")
+    items: list[FlashOrderItem] = []
+    seen_skus: set[str] = set()
+    if not isinstance(raw_items, list) or not raw_items:
+        errors.append("items is required and must be a non-empty list")
+    else:
+        if len(raw_items) > MAX_ITEMS_PER_ORDER:
+            errors.append(f"items must contain at most {MAX_ITEMS_PER_ORDER} entries")
+        for i, raw_item in enumerate(raw_items[:MAX_ITEMS_PER_ORDER]):
+            if not isinstance(raw_item, dict):
+                errors.append(f"items[{i}] must be an object")
+                continue
+
+            sku = raw_item.get("sku")
+            if isinstance(sku, str):
+                sku = sku.strip()
+            quantity = raw_item.get("quantity")
+
+            if "unit_price" in raw_item:
+                errors.append(
+                    f"items[{i}].unit_price must not be supplied by the client; pricing is server-side"
+                )
+            if "total" in raw_item:
+                errors.append(
+                    f"items[{i}].total must not be supplied by the client; pricing is server-side"
+                )
+            if "order_id" in raw_item:
+                errors.append(
+                    f"items[{i}].order_id must not be supplied by the client; it is generated server-side"
+                )
+            for field in raw_item:
+                if field not in {"sku", "quantity", "unit_price", "total", "order_id"}:
+                    errors.append(f"items[{i}].{field} is not a supported field")
+
+            sku_valid = isinstance(sku, str) and bool(sku.strip())
+            if not sku_valid:
+                errors.append(f"items[{i}].sku is required and must be a non-empty string")
+            elif sku in seen_skus:
+                errors.append(
+                    f"items[{i}].sku {sku!r} is duplicated; combine quantities into a single item"
+                )
+            else:
+                seen_skus.add(sku)
+
+            quantity_valid = (
+                isinstance(quantity, int) and not isinstance(quantity, bool) and quantity > 0
+            )
+            if not quantity_valid:
+                errors.append(f"items[{i}].quantity must be a positive integer")
+
+            if sku_valid and quantity_valid:
+                items.append(FlashOrderItem(sku=sku, quantity=quantity))
+
+    if errors:
+        raise ValidationError(errors)
+
+    assert subject is not None
+    return FlashOrder(customer_id=subject, items=items)

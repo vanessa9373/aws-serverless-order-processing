@@ -26,5 +26,25 @@ def orders_table_name() -> str:
     return os.environ.get("ORDERS_TABLE_NAME", "orders")
 
 
+def inventory_table_name() -> str:
+    return os.environ.get("INVENTORY_TABLE_NAME", "inventory")
+
+
+def idempotency_table_name() -> str:
+    return os.environ.get("IDEMPOTENCY_TABLE_NAME", "idempotency")
+
+
+def outbox_table_name() -> str:
+    return os.environ.get("OUTBOX_TABLE_NAME", "outbox")
+
+
 def order_notifications_topic_arn() -> str:
     return os.environ["ORDER_NOTIFICATIONS_TOPIC_ARN"]
+
+
+def environment_name() -> str:
+    return os.environ.get("ENVIRONMENT", "dev")
+
+
+def metrics_namespace() -> str:
+    return os.environ.get("METRICS_NAMESPACE", "FlashRush/Business")

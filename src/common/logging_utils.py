@@ -8,13 +8,31 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 import time
 import uuid
 
+_CORRELATION_ID_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
 
 def new_correlation_id() -> str:
     return str(uuid.uuid4())
+
+
+def normalize_correlation_id(value: object) -> str | None:
+    """Return a bounded, safe client correlation ID, or None if invalid.
+
+    Rejects control characters, whitespace, and overlong values so a client
+    header cannot bloat logs/records or spoof structured log fields. Invalid
+    values are ignored and callers generate a fresh UUID instead.
+    """
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if candidate and _CORRELATION_ID_PATTERN.fullmatch(candidate):
+        return candidate
+    return None
 
 
 class JsonFormatter(logging.Formatter):

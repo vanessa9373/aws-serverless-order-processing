@@ -78,7 +78,7 @@ def test_valid_order_end_to_end_including_notification(aws_pipeline):
     # 4. DynamoDB Streams INSERT event (built from the real item) triggers
     #    the notify handler, which publishes to the real (mocked) SNS topic.
     notify_result = notify.lambda_handler(_stream_event_for_item(item), None)
-    assert notify_result["notificationsPublished"] == 1
+    assert notify_result == {"batchItemFailures": []}
 
     # 5. The SNS->SQS subscription actually received the notification —
     #    this proves the message was published, not just that .publish()

@@ -13,7 +13,12 @@ from dataclasses import asdict
 import boto3
 
 from common.config import aws_region, order_queue_url
-from common.logging_utils import get_logger, log_with_context, new_correlation_id
+from common.logging_utils import (
+    get_logger,
+    log_with_context,
+    new_correlation_id,
+    normalize_correlation_id,
+)
 from common.schema import ValidationError, validate_order
 
 logger = get_logger(__name__)
@@ -32,7 +37,9 @@ def _response(status_code: int, body: dict) -> dict:
 
 
 def lambda_handler(event: dict, context: object) -> dict:
-    correlation_id = (event.get("headers") or {}).get("x-correlation-id") or new_correlation_id()
+    headers = event.get("headers")
+    raw_correlation_id = headers.get("x-correlation-id") if isinstance(headers, dict) else None
+    correlation_id = normalize_correlation_id(raw_correlation_id) or new_correlation_id()
 
     try:
         payload = json.loads(event.get("body") or "{}")
